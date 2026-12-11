@@ -1,0 +1,61 @@
+name: Actualizar tasa BCV
+
+on:
+  schedule:
+    # Cada 3 horas todos los días (UTC)
+    - cron: '0 */3 * * *'
+    # Refuerzo días hábiles 4:00 PM - 7:00 PM VET (20:00 - 23:00 UTC)
+    - cron: '15 20,21,22,23 * * 1-5'
+  push:
+    branches: [main]
+    paths:
+      - 'manual-override.json'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: 'bcv-rate-publish'
+  cancel-in-progress: false
+
+jobs:
+  update-rate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Consultar tasa BCV o aplicar override manual
+        run: node scripts/fetch-bcv.mjs
+
+      - name: Commit si cambió public/bcv-rate.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet public/bcv-rate.json; then
+            git add public/bcv-rate.json
+            git commit -m "chore(bcv): actualizar bcv-rate.json [skip ci]"
+            git push
+          else
+            echo "Sin cambios en public/bcv-rate.json"
+          fi
+
+      - name: Configurar GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Subir artefacto público (public/)
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: 'public'
+
+      - name: Desplegar en GitHub Pages (espejo)
+        id: deployment
+        uses: actions/deploy-pages@v4
