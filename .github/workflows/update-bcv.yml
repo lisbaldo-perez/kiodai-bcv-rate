@@ -42,7 +42,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if ! git diff --quiet public/bcv-rate.json; then
             git add public/bcv-rate.json
-            git commit -m "chore(bcv): actualizar bcv-rate.json [skip ci]"
+            git commit -m "chore(bcv): actualizar bcv-rate.json"
             git push
           else
             echo "Sin cambios en public/bcv-rate.json"

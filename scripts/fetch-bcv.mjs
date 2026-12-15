@@ -5,6 +5,33 @@ import { fileURLToPath } from 'node:url';
 export const BCV_SOURCE_URL = 'https://ve.dolarapi.com/v1/dolares/oficial';
 export const RATE_SCALE = 10000;
 const MAX_DAILY_VARIATION_PCT = 25n;
+const HEARTBEAT_REFRESH_MS = 12 * 60 * 60 * 1000;
+
+/**
+ * Decide si vale la pena reescribir public/bcv-rate.json (evita gastar builds
+ * gratuitos de Cloudflare Pages cuando tasa y fecha no cambiaron recientemente).
+ */
+export function shouldWritePayload(previousPayload, nextPayload, nowMs = Date.now()) {
+  if (!previousPayload || typeof previousPayload !== 'object') {
+    return true;
+  }
+  if (previousPayload.source === 'initial_seed') {
+    return true;
+  }
+  if (
+    previousPayload.rate_scaled !== nextPayload.rate_scaled ||
+    previousPayload.effective_date !== nextPayload.effective_date ||
+    previousPayload.is_manual_override !== nextPayload.is_manual_override ||
+    previousPayload.source !== nextPayload.source
+  ) {
+    return true;
+  }
+  const prevFetchedMs = Date.parse(String(previousPayload.fetched_at ?? ''));
+  if (!Number.isFinite(prevFetchedMs)) {
+    return true;
+  }
+  return nowMs - prevFetchedMs >= HEARTBEAT_REFRESH_MS;
+}
 
 /**
  * Parsea una cadena decimal positiva a entero escalado x10000 sin aritmética flotante.
@@ -170,6 +197,11 @@ async function main() {
     }
     const apiJson = await res.json();
     const payload = buildAutomaticPayload(apiJson, previousValidRate);
+
+    if (!shouldWritePayload(previousPayload, payload)) {
+      console.log(`Tasa sin cambios (${payload.rate_str} Bs/USD, vigencia ${payload.effective_date}); se omite reescritura.`);
+      return;
+    }
 
     mkdirSync(dirname(outputPath), { recursive: true });
     writeFileSync(outputPath, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
