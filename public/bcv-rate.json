@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "rate_str": "948.4638",
-  "rate_scaled": 9484638,
+  "rate_str": "948.9664",
+  "rate_scaled": 9489664,
   "scale": 10000,
-  "effective_date": "2026-12-22",
+  "effective_date": "2026-12-23",
   "source": "dolarapi_bcv",
-  "fetched_at": "2026-12-22T20:39:48.099Z",
+  "fetched_at": "2026-12-23T09:30:27.051Z",
   "is_manual_override": false
 }
